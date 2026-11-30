@@ -19,6 +19,12 @@ test("Codex policy disables inherited servers including dotted names and denies 
   assert.deepEqual(config["permissions.psm.filesystem"], { "/": "deny", "/tmp/empty": "read" });
   assert.equal(config.default_permissions, "psm", "app-server 0.156 refuses profiles without a named default");
 });
+test("Codex policy drops null fields config/read reports for inherited servers", () => {
+  // app-server 0.172 returns unset optionals as null and then refuses them back:
+  // `invalid type: string "", expected f64 in mcp_servers.node_repl.tool_timeout_sec`.
+  const config = codexManagedConfig({ mcp_servers: { node_repl: { command: "/bin/node_repl", args: [], enabled: true, startup_timeout_sec: 120, tool_timeout_sec: null } } }, "/tmp/empty");
+  assert.deepEqual(config.mcp_servers, { node_repl: { command: "/bin/node_repl", args: [], startup_timeout_sec: 120, enabled: false } });
+});
 test("A Codex app-server that exits during startup reports its own error line", async (t) => {
   const abort = new AbortController();
   const database = openDatabase(":memory:"); const store = new AgentPermissionStore(() => database);

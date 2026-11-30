@@ -20,7 +20,9 @@ export function codexManagedConfig(inherited: Record<string, unknown>, directory
     // Dynamic PSM tools need the host dispatcher even while native code mode is off.
     "features.code_mode_host": true,
     "features.skip_host_skill_discovery": true,
-    mcp_servers: Object.fromEntries(Object.entries(servers).map(([name, value]) => [name, { ...(value && typeof value === "object" ? value : {}), enabled: false }])),
+    // config/read (app-server 0.172) reports unset optional fields as null, e.g.
+    // `tool_timeout_sec: null`; sent back, app-server rejects them ("expected f64").
+    mcp_servers: Object.fromEntries(Object.entries(servers).map(([name, value]) => [name, { ...(value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([, field]) => field != null)) : {}), enabled: false }])),
     web_search: "disabled", project_doc_max_bytes: 0, notify: [],
     // Even a model-native file tool has no write authority. The only readable
     // workspace is an empty disposable directory; repository access is brokered.
