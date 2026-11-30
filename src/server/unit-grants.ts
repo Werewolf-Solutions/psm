@@ -13,8 +13,10 @@ import type { DatabaseSync } from "node:sqlite";
 import type { RunbookUnit } from "../runbook.ts";
 import { db } from "./db.ts";
 
-export function unitDigest(unit: Pick<RunbookUnit, "folder" | "script" | "scriptText" | "kind">): string {
-  return "sha256:" + createHash("sha256").update(JSON.stringify([unit.folder, unit.script, unit.scriptText, unit.kind])).digest("hex");
+export function unitDigest(unit: Pick<RunbookUnit, "folder" | "script" | "scriptText" | "kind" | "staticSite">): string {
+  const definition = [unit.folder, unit.script, unit.scriptText, unit.kind];
+  if (unit.staticSite) definition.push("static-site");
+  return "sha256:" + createHash("sha256").update(JSON.stringify(definition)).digest("hex");
 }
 
 export type GrantState = "allowed" | "not-allowed" | "changed";

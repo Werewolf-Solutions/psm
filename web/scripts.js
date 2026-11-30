@@ -242,15 +242,23 @@
     const wrap = node("article", "", `scripts-unit${status === "running" ? " running" : ""}`);
     const head = node("div", "", "scripts-unit-head");
     const title = node("div", "", "scripts-unit-title");
-    title.append(node("strong", unit.sources.title === "curated" ? unit.title : unit.id));
+    title.append(node("strong", unit.staticSite || unit.sources.title === "curated" ? unit.title : unit.id));
     const state = statusBadge(status);
     if (state) title.append(state);
     if (unit.costs) title.append(badge("spends credit", "warn"));
-    if (unit.port) title.append(badge(`:${unit.port}`));
+    const port = data.status?.[unit.id]?.port ?? unit.port;
+    if (port) title.append(badge(`:${port}`));
     const actions = node("div", "", "scripts-actions");
     if (STARTABLE.has(unit.kind)) {
       if (status === "running") actions.append(button("■ Stop", () => stopUnits([unit.id])));
       else actions.append(button("▶ Start", () => startUnits([unit.id]), busy));
+      if (status === "running" && port && unit.staticSite) {
+        const open = node("a", "Open", "btn");
+        open.href = `http://127.0.0.1:${port}/`;
+        open.target = "_blank";
+        open.rel = "noopener noreferrer";
+        actions.append(open);
+      }
       actions.append(button("Logs", () => { connectLogs(project, `unit:${unit.id}`); switchPane("logs"); }, status === "idle"));
     }
     actions.append(button(editing === unit.id ? "Cancel" : "Edit", () => { editing = editing === unit.id ? null : unit.id; render(); }));

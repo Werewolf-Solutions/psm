@@ -135,18 +135,18 @@ export function planUnits(deps: UnitDeps, targets: UnitTarget[]): Step[] {
 
 async function waitReady(deps: UnitDeps, step: Step): Promise<{ ready: boolean; message?: string }> {
   const kind = unitKind(step.unit);
-  const port = step.definition?.port ?? null;
   const deadline = (deps.readyTimeoutMs ?? 45_000);
   if (step.definition?.kind === "task") return { ready: true };
   for (let waited = 0; waited <= deadline; waited += 500) {
     const state = deps.status(step.project, kind);
     if (!state || state.status !== "running") return { ready: false, message: "exited before it was ready" };
+    const port = step.definition?.staticSite ? state.port : step.definition?.port;
     if (!port) {
-      if (waited >= 1_500) return { ready: true };
+      if (!step.definition?.staticSite && waited >= 1_500) return { ready: true };
     } else if (await deps.portOpen(port)) return { ready: true };
     await deps.sleep(500);
   }
-  return { ready: false, message: `nothing answered on :${port} after ${Math.round(deadline / 1000)} s` };
+  return { ready: false, message: `nothing answered${step.definition?.port ? ` on :${step.definition.port}` : ""} after ${Math.round(deadline / 1000)} s` };
 }
 
 /** Start targets and what they need, in order. Waits for each dependency to be ready. */
@@ -170,8 +170,10 @@ export async function startUnits(deps: UnitDeps, targets: UnitTarget[]): Promise
       continue;
     }
     const kind = unitKind(step.unit);
-    if (deps.status(step.project, kind)?.status === "running") {
-      results.set(key(step), { ...base, outcome: "reused", ready: true });
+    const state = deps.status(step.project, kind);
+    if (state?.status === "running") {
+      const ready = step.definition.staticSite ? await waitReady(deps, step) : { ready: true };
+      results.set(key(step), { ...base, ...ready, port: step.definition.staticSite ? deps.status(step.project, kind)?.port ?? null : port, outcome: ready.ready ? "reused" : "failed" });
       continue;
     }
     if (port && (await deps.portOpen(port))) {
@@ -181,9 +183,9 @@ export async function startUnits(deps: UnitDeps, targets: UnitTarget[]): Promise
       continue;
     }
     const setEnv = port && step.definition.sources.port === "curated" ? { PORT: String(port) } : undefined;
-    deps.start(step.project, kind, step.definition.command, path.join(project.path, step.definition.folder), { setEnv });
+    deps.start(step.project, kind, step.definition.command, path.join(project.path, step.definition.folder), { setEnv, ...(step.definition.staticSite ? { staticSite: true } : {}) });
     const ready = await waitReady(deps, step);
-    results.set(key(step), { ...base, outcome: ready.ready ? "started" : "failed", ready: ready.ready, message: ready.message });
+    results.set(key(step), { ...base, port: step.definition.staticSite ? deps.status(step.project, kind)?.port ?? null : port, outcome: ready.ready ? "started" : "failed", ready: ready.ready, message: ready.message });
   }
   return [...results.values()];
 }

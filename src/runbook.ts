@@ -31,6 +31,7 @@ export interface RunbookUnit {
   title: string;
   folder: string;
   script: string;
+  staticSite?: true;
   /** What psm runs, from the unit's folder. */
   command: string;
   /** The script's own text from package.json, for reading. */
@@ -349,6 +350,27 @@ export function detectRunbook(root: string): Runbook {
   const composites: RunbookComposite[] = [];
   const aliases = new Map<string, string[]>();
   const proxies: Runbook["proxies"] = [];
+
+  if (!scripts.has("") && fs.statSync(path.join(root, "index.html"), { throwIfNoEntry: false })?.isFile()) {
+    units.set("static-site", {
+      id: "static-site",
+      title: "Static site",
+      folder: "",
+      script: "static-site",
+      staticSite: true,
+      command: "Serve static files",
+      scriptText: "Built-in static site server",
+      kind: "service",
+      summary: "Serves this folder over HTTP on loopback.",
+      whenToUse: null,
+      port: null,
+      dependsOn: [],
+      env: [],
+      costs: false,
+      aliases: [],
+      sources: { kind: "detected", title: "detected", summary: "detected" },
+    });
+  }
 
   for (const [folder, entries] of scripts) {
     const dir = path.join(root, folder);

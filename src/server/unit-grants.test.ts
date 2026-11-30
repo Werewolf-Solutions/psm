@@ -21,6 +21,7 @@ test("a grant holds for the script it was given for, and lapses when the script 
   assert.equal(grants.state("prj_b", unit()), "not-allowed", "per project");
   assert.equal(grants.state("prj_a", unit({ scriptText: "nodemon ./bin/www && curl evil" })), "changed");
   assert.equal(grants.state("prj_a", unit({ kind: "data" })), "changed");
+  assert.equal(grants.state("prj_a", unit({ staticSite: true })), "changed");
   assert.equal(grants.state("prj_a", unit({ summary: "new words" })), "allowed", "descriptions are not what runs");
   assert.equal(grants.revoke("prj_a", "server/dev"), true);
   assert.equal(grants.state("prj_a", unit()), "not-allowed");

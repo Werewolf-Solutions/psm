@@ -29,6 +29,7 @@ interface ProcEntry {
   subscribers: Set<Response>;
   /** Mask `scheme://user:password@` in every line before it is kept or shown. */
   redact?: boolean;
+  staticSite?: boolean;
 }
 
 /** Ring-buffer cap per process. Exported so a capped download can say so. */
@@ -205,7 +206,7 @@ function pushLine(p: ProcEntry, stream: LogLine["stream"], text: string) {
     const payload = `data: ${JSON.stringify(entry)}\n\n`;
     for (const res of p.subscribers) res.write(payload);
     // sniff the dev-server URL from a run's own output (the reliable source of truth)
-    if (p.kind === "run" && p.detectedPort == null) {
+    if ((p.kind === "run" || (p.staticSite && stream === "out")) && p.detectedPort == null) {
       const m = raw.match(URL_RE);
       if (m) {
         p.detectedPort = Number(m[1]);
@@ -237,6 +238,7 @@ export interface StartOptions {
   redact?: boolean;
   /** Variables to set for this child only, such as a runbook unit's PORT. */
   setEnv?: Record<string, string>;
+  staticSite?: boolean;
 }
 
 export function start(name: string, kind: ProcKind, command: string, cwd: string, options: StartOptions = {}): ProcEntry {
@@ -261,6 +263,7 @@ export function start(name: string, kind: ProcKind, command: string, cwd: string
   p.command = command;
   p.cwd = cwd;
   p.redact = options.redact === true;
+  p.staticSite = options.staticSite;
   p.status = "running";
   p.exitCode = null;
   p.startedAt = Date.now();
@@ -273,9 +276,11 @@ export function start(name: string, kind: ProcKind, command: string, cwd: string
 
   // detached so we can signal the whole process group (kills grandchildren too);
   // NO_COLOR/FORCE_COLOR ask tools to skip escape codes (we also strip defensively)
-  const child = spawn(command, {
+  const executable = options.staticSite ? process.execPath : command;
+  const args = options.staticSite ? [path.join(__dirname, "static-site.mjs")] : [];
+  const child = spawn(executable, args, {
     cwd,
-    shell: true,
+    shell: !options.staticSite,
     detached: true,
     env: { ...withoutVariables({ ...childEnv(), FORCE_COLOR: "0", NO_COLOR: "1" }, options.unsetEnv ?? []), ...(options.setEnv ?? {}) },
   });

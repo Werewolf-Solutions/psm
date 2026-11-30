@@ -149,3 +149,32 @@ test("small parsers", () => {
   assert.equal(headerSummary("/**\n * Module dependencies.\n */"), null);
   assert.deepEqual([...readmeScripts("- `npm start` — Run the API\n* `yarn build`: Build it")], [["start", "Run the API"], ["build", "Build it"]]);
 });
+
+test("a root index.html gets a static site service and preserves nested scripts", (t) => {
+  const root = fixture({ "index.html": "<html></html>", "server/package.json": { scripts: { dev: "node app.js" } } });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const rb = detectRunbook(root);
+  assert.deepEqual(rb.units.map((unit) => unit.id), ["static-site", "server/dev"]);
+  assert.deepEqual(rb.defaultUnits, ["server/dev"]);
+  assert.equal(rb.units[0].kind, "service");
+  assert.equal(rb.units[0].staticSite, true);
+  assert.equal(rb.units[0].port, null);
+  fs.rmSync(path.join(root, "server"), { recursive: true });
+  assert.deepEqual(detectRunbook(root).defaultUnits, ["static-site"]);
+});
+
+test("static detection requires an index file at the root and no root package.json", (t) => {
+  const root = fixture({ "public/index.html": "<html></html>" });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual(detectRunbook(root).units, []);
+  fs.mkdirSync(path.join(root, "index.html"));
+  assert.deepEqual(detectRunbook(root).units, []);
+  fs.rmdirSync(path.join(root, "index.html"));
+  fs.writeFileSync(path.join(root, "index.html"), "<html></html>");
+  fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ scripts: { "static-site": "vite" } }));
+  const rb = detectRunbook(root);
+  assert.deepEqual(rb.units.map((unit) => unit.command), ["npm run static-site"]);
+  assert.equal(rb.units[0].staticSite, undefined);
+  fs.writeFileSync(path.join(root, "package.json"), "{");
+  assert.deepEqual(detectRunbook(root).units, []);
+});

@@ -34,7 +34,7 @@ import { ensureProjectId } from "../identity.ts";
 import { APP_VERSION } from "../version.ts";
 import { STATUS_META } from "../render.ts";
 import type { Attachment, Capability, Override, Project } from "../types.ts";
-import { MAX_LOG_LINES, activeProcesses, allProcStates, procState, processRoster, processSummaries, restart, start, stop, stopAll, subscribe, transcript, type ProcKind } from "./procs.ts";
+import { MAX_LOG_LINES, activeProcesses, allProcStates, getProc, procState, processRoster, processSummaries, restart, start, stop, stopAll, subscribe, transcript, type ProcKind } from "./procs.ts";
 import {
   activeSessions,
   sessionQueue,
@@ -1676,8 +1676,8 @@ const unitDeps = (): UnitDeps => ({
   projects: () => getProjects().filter((project) => !project.archived).map((project) => project.name),
   runbook: runbookFor,
   status: (name, kind) => {
-    const state = procState(name, kind);
-    return state.status === "idle" ? null : { status: state.status, port: (state as { port?: number | null }).port ?? null };
+    const state = getProc(name, kind);
+    return state?.startedAt ? { status: state.status, port: state.detectedPort } : null;
   },
   start: (name, kind, command, cwd, options) => { start(name, kind, command, cwd, options); },
   stop,
@@ -1709,6 +1709,7 @@ local.get("/api/projects/:name/runbook", (req, res) => {
     const state = procState(req.params.name, `unit:${unit.id}`);
     return [unit.id, {
       status: state.status,
+      port: getProc(req.params.name, `unit:${unit.id}`)?.detectedPort ?? null,
       mcp: projectId ? unitGrants.state(projectId, unit) : "no-project-id",
       resources: unit.kind === "service" || unit.kind === "agent" || unit.kind === "task" ? unitResources(req.params.name, unit.folder) : [],
     }];
