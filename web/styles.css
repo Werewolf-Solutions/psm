@@ -46,10 +46,13 @@ body {
 }
 
 /* ---- top bar ---- */
+/* Two rows: brand + search, then the action buttons, which wrap onto more
+   lines instead of pushing the page wider than the window. */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 18px;
-  padding: 14px 22px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  padding: 8px 16px;
+  max-width: 100%;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
@@ -61,7 +64,8 @@ body {
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .tag { color: var(--faint); font-size: 12.5px; letter-spacing: .3px; text-transform: uppercase; }
-.search-wrap { flex: 1; }
+.brand { flex: 0 0 auto; }
+.search-wrap { flex: 1 1 220px; min-width: 0; }
 #search {
   width: 100%; max-width: 460px;
   padding: 9px 14px; border-radius: 10px;
@@ -69,7 +73,14 @@ body {
   font-size: 14px;
 }
 #search:focus { outline: none; border-color: var(--accent); }
-.actions { display: flex; gap: 9px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; }
+/* Compact buttons in the header only; .btn elsewhere keeps its size. */
+.topbar .actions .btn {
+  padding: 4px 10px; border-radius: 8px;
+  font-size: 12.5px; line-height: 1.5; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.topbar .actions .questions-count { margin-left: 0; }
 
 .btn {
   padding: 9px 15px; border-radius: 10px; cursor: pointer;
@@ -1769,8 +1780,7 @@ label.check.practice .tag { display: inline-block; }
 }
 
 @media (max-width: 620px) {
-  .topbar { flex-wrap: wrap; }
-  .search-wrap { order: 3; flex-basis: 100%; }
+  .search-wrap { flex-basis: 100%; }
 }
 
 /* ---- active work state ---- */
