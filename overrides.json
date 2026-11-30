@@ -494,5 +494,9 @@
     "pinned": true,
     "workingOn": true,
     "workingOnAt": 1792163451714
+  },
+  "psm-playground": {
+    "runCommand": "npm run dev",
+    "port": 3000
   }
 }
