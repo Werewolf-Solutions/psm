@@ -6,7 +6,10 @@ import path from "node:path";
 import test from "node:test";
 import { discoverKeys, nextStep, testKeys, type KeyTest, type LocalKey, type Run } from "./keys.ts";
 
-test("discovery lists real key pairs and tells passphrase keys apart", async (t) => {
+/** ssh-keygen refuses to run for a uid with no passwd entry, as in psm's own task sandbox. */
+const hasPasswdEntry = (() => { try { os.userInfo(); return true; } catch { return false; } })();
+
+test("discovery lists real key pairs and tells passphrase keys apart", { skip: hasPasswdEntry ? false : "ssh-keygen needs a passwd entry for this uid" }, async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "psm-keys-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "plain key", "-f", path.join(directory, "plain")]);

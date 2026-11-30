@@ -2,6 +2,7 @@ import { SourcePublicationController } from "./deploy/source-publication.ts";
 import { connectAttachedMcp, ManagedMcpTools, mcpConnectionId } from "./agent-mcp-tools.ts";
 import { RepositoryTools } from "./agent-repository-tools.ts";
 import os from "node:os";
+import { localActor } from "./local-actor.ts";
 import { databaseFile, db } from "./db.ts";
 import { taskKey } from "./agent-policy.ts";
 import { configuredRemotes, explainAccess, taskRunnerStatus } from "./agent-access.ts";
@@ -414,7 +415,7 @@ local.post("/api/mcp/clients", (req, res) => {
   // Same-origin browser request from the cockpit itself (see agent-permissions.ts).
   if (!isPermissionOperatorRequest(req)) return res.status(403).json({ error: "Mint AI client credentials from the local cockpit." });
   try {
-    const { client, token } = mcpClients.mint(req.body ?? {}, `local:${os.userInfo().username}`);
+    const { client, token } = mcpClients.mint(req.body ?? {}, localActor());
     res.status(201).json({ client, token, endpoint: `http://127.0.0.1:${PORT}${MCP_PATH}`, tokenEnv: MCP_TOKEN_ENV });
   } catch (error) {
     const status = error instanceof McpClientError ? error.status : 500;
@@ -445,7 +446,7 @@ local.post("/api/mcp/connect", async (req, res) => {
   if (!isProviderId(provider)) return res.status(400).json({ error: "Unknown provider." });
   let minted;
   try {
-    minted = mcpClients.mint({ name: connectionName(provider), projects: req.body?.projects ?? "all" }, `local:${os.userInfo().username}`);
+    minted = mcpClients.mint({ name: connectionName(provider), projects: req.body?.projects ?? "all" }, localActor());
   } catch (error) {
     return res.status(error instanceof McpClientError ? error.status : 500).json({ error: (error as Error).message });
   }
@@ -2866,7 +2867,7 @@ local.use(machineRouter({
   // Only a business workspace needs the Werewolf session; personal never
   // waits on a remote refresh.
   authorize: authorizeWorkspaceManagement,
-  actor: () => `local:${os.userInfo().username}`,
+  actor: () => localActor(),
 }));
 
 // Resources: databases, containers, servers and folders on this machine, each
@@ -2888,14 +2889,14 @@ local.use(resourceRouter({
   store: resourceStore,
   projects: resourceProjects,
   localRequest,
-  actor: () => `local:${os.userInfo().username}`,
+  actor: () => localActor(),
   changed: () => publishResourceGuidance(),
 }));
 // The Models page (#/models) and the model-bench library beside psm.
 local.use(modelBenchRouter({
   catalog: (engine) => modelCatalog(engine, process.cwd()),
   usage: async (engine) => (await subscriptionUsage(engine, null)).providers[0],
-  actor: () => `local:${os.userInfo().username}`,
+  actor: () => localActor(),
 }));
 try {
   publishResourceGuidance(true);

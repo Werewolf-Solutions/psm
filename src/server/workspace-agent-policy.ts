@@ -1,5 +1,5 @@
 import express from "express";
-import { userInfo } from "node:os";
+import { localActor } from "./local-actor.ts";
 import { AGENT_PERMISSIONS, AgentPermissionStore, isPermissionOperatorRequest, PermissionError } from "./agent-permissions.ts";
 import { isWorkspaceRef } from "./workspaces.ts";
 
@@ -28,7 +28,7 @@ export function workspaceAgentPolicyRouter(options: {
       const workspace = await authorize(req, res);
       if (!workspace) return;
       const { ref } = workspace;
-      const actor = `local:${userInfo().username}`;
+      const actor = localActor();
       const before = options.store.workspacePolicy(ref);
       const after = remove
         ? options.store.removeWorkspaceRule(ref, req.params.rule, req.body?.revision, actor)

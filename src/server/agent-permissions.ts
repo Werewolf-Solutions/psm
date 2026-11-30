@@ -2,7 +2,7 @@ import type { ManagedMcpTools } from "./agent-mcp-tools.ts";
 import type { OperationReviews } from "./agent-reviews.ts";
 import fs from "node:fs";
 import path from "node:path";
-import { userInfo } from "node:os";
+import { localActor } from "./local-actor.ts";
 import express from "express";
 import type { DatabaseSync } from "node:sqlite";
 import { db } from "./db.ts";
@@ -310,7 +310,7 @@ export function agentPermissionRouter(options: {
     try {
       const project = options.project(req.params.id);
       const before = options.store.snapshot(project);
-      const after = apply(project, `local:${userInfo().username}`);
+      const after = apply(project, localActor());
       const notice = after.revision === before.revision ? undefined : options.changed(project, { restrictive: (after.restrictedRevision ?? 0) > (before.restrictedRevision ?? 0) });
       res.json({ ...view(project), ...(notice && typeof notice === "object" ? notice : {}) });
     } catch (error) { res.status(error instanceof PermissionError ? 409 : 400).json({ error: (error as Error).message }); }
@@ -337,7 +337,7 @@ export function agentPermissionRouter(options: {
     try {
       if (!options.mcp || typeof req.body?.approve !== "boolean") throw new Error("Invalid MCP review.");
       const project = options.project(req.params.id);
-      res.json(await options.mcp.decide(project.id, req.params.request, req.body.digest, req.body.approve, `local:${userInfo().username}`, req.body?.always === true, project));
+      res.json(await options.mcp.decide(project.id, req.params.request, req.body.digest, req.body.approve, localActor(), req.body?.always === true, project));
     } catch (error) { res.status(409).json({ error: (error as Error).message }); }
   });
   router.get("/api/projects/:id/agent-reviews", (req, res) => {
@@ -349,7 +349,7 @@ export function agentPermissionRouter(options: {
     try {
       if (!options.reviews) throw new Error("Reviews are not available.");
       const project = options.project(req.params.id);
-      const review = options.reviews.decide(project, req.params.review, req.body?.answer, `local:${userInfo().username}`);
+      const review = options.reviews.decide(project, req.params.review, req.body?.answer, localActor());
       // Approving only adds authority, so running turns continue and can retry.
       res.json({ review, permissions: view(project) });
     } catch (error) { res.status(409).json({ error: (error as Error).message }); }
