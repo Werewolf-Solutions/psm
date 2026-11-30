@@ -1466,7 +1466,9 @@ function workingItems() {
 
   const overrides = loadOverrides();
   for (const [name, o] of Object.entries(overrides)) {
-    if (name === WORKSPACE_NAME || !o.workingOn) continue;
+    // overrides.json is committed and shared between machines: a mark for a
+    // project this workspace does not have is another machine's, not work here.
+    if (name === WORKSPACE_NAME || !o.workingOn || !findProject(name)) continue;
     const item = upsertWorkingItem(items, name);
     item.manual = true;
     item.lastActive = Math.max(item.lastActive, o.workingOnAt || 0);
